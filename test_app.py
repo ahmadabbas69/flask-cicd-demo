@@ -16,4 +16,4 @@ def test_health():
 
 def test_items():
     res = client.get("/api/items")
-    assert len(res.get_json()["items"]) == 4
+    assert len(res.get_json()["items"]) == 5
