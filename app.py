@@ -5,7 +5,7 @@ app = Flask(__name__)
 
 @app.route("/")
 def home():
-    return jsonify(message="Hello from Jenkins CI/CD pipeline! Version 1")
+    return jsonify(message="Hello from Jenkins CI/CD pipeline! Version 2")
 
 
 @app.route("/health")
