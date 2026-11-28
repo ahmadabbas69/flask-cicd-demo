@@ -1,0 +1,63 @@
+LIVE DEMO COMMANDS ONLY
+Project: C:\flask-cicd-demo     Jenkins: http://localhost:8080     App: http://localhost:30080
+
+----- START (before class, separate PowerShell windows) -----
+
+Window 1:
+    minikube start
+    kubectl get nodes
+
+Window 2 (keep open):
+    cd C:\jenkins
+    java -jar jenkins.war --httpPort=8080
+
+Window 3 (keep open):
+    kubectl port-forward svc/flask-service 30080:80
+
+Window 4 (git):
+    cd C:\flask-cicd-demo
+    git status
+
+
+----- PART A: NORMAL CHANGE -----
+
+1. VS Code: app.py -> change Version 2 to Version 3 -> Ctrl+S
+
+2. Window 4:
+    git status
+    git add .
+    git commit -m "version 3"
+    git push
+
+3. Jenkins: build starts by itself -> Stages -> Console Output
+
+4. Check result:
+    kubectl get pods
+
+5. Window 3: Ctrl+C, then run again:
+    kubectl port-forward svc/flask-service 30080:80
+   Browser: Ctrl+F5 on http://localhost:30080
+
+
+----- PART B: FAILURE DEMO -----
+
+1. VS Code: test_app.py -> change == 4 to == 5 -> Ctrl+S
+
+2. Window 4:
+    git status
+    git add .
+    git commit -m "break test"
+    git push
+
+3. Jenkins: build turns RED at "Install and Test" (nothing deployed)
+
+4. Fix: test_app.py -> change == 5 back to == 4 -> Ctrl+S
+    git status
+    git add .
+    git commit -m "fix test"
+    git push
+
+5. Jenkins: next build turns GREEN
+
+
+Rule: run "git status" before every commit. No token/password file may be listed.
