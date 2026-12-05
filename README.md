@@ -1,163 +1,103 @@
-Flask CI/CD Demo
-Jenkins · Docker · Kubernetes
+# Flask CI/CD Demo
 
-A small Flask REST API with a complete CI/CD pipeline. One git push tests, builds, uploads and deploys the app automatically.
+A small Flask API with a Jenkins pipeline. One `git push` tests the code, builds a Docker image, pushes it to Docker Hub and deploys it to Kubernetes (Minikube).
 
-Table of contents
-Overview
-Architecture
-Pipeline stages
-Project structure
-API endpoints
-Requirements
-Quick start
-Jenkins setup
-See the deployed app
-Demo
-Security notes
-Troubleshooting
-Future work
-Overview
+```
+git push  ->  GitHub  ->  Jenkins  ->  Docker Hub  ->  Kubernetes
+```
 
-This project shows how a code change travels from a developer to a running application with no manual steps.
+## 1. The app
 
-Tool	Role
-Git and GitHub	Store the code. Every push starts the pipeline
-Jenkins	Runs the pipeline written as code in the Jenkinsfile
-pytest	Tests the code. A failed test stops the pipeline
-Docker	Packs the app into an image
-Docker Hub	Stores each image with a version tag
-Kubernetes (Minikube)	Runs 2 copies of the app and updates them safely
-Architecture
-Developergit push
-GitHub
-Jenkins
-pytest
-Docker build
-Docker Hub
-KubernetesMinikube
-Browserlocalhost:30080
+| Endpoint | Response |
+|---|---|
+| `/` | Hello message with the version |
+| `/health` | `{"status": "ok"}` |
+| `/api/items` | List of 4 tools |
 
-Jenkins, Docker Desktop and Minikube run on one Windows laptop. GitHub and Docker Hub are online.
+## 2. Files
 
-Pipeline stages
-#	Stage	What it does	Fails when
-1	Checkout	Downloads the code from GitHub	Wrong repository or branch
-2	Install and Test	Creates a virtual environment, installs dependencies, runs pytest	A test fails
-3	Build Docker Image	Builds syedahmadabbbas/flask-cicd-demo:<build number>	Dockerfile error
-4	Push Image	Logs in with a stored credential and pushes to Docker Hub	Wrong token
-5	Deploy to Kubernetes	Writes the new tag into k8s/deployment.yaml, runs kubectl apply and waits for the rollout	Cluster not running
-6	Notify	The post block prints SUCCESS or FAILURE with the build number	
+| File | What it is |
+|---|---|
+| `app.py` | The Flask API |
+| `test_app.py` | 3 pytest tests |
+| `requirements.txt` | Python packages |
+| `Dockerfile` | Packs the app into an image |
+| `k8s/deployment.yaml` | Runs 2 copies of the app |
+| `k8s/service.yaml` | Opens the app on port 30080 |
+| `Jenkinsfile` | The pipeline |
 
-If any stage fails, the later stages are skipped, so broken code is never deployed.
+## 3. The pipeline
 
-Project structure
-flask-cicd-demo/
-├── app.py                  Flask API with 3 endpoints
-├── test_app.py             3 pytest tests
-├── requirements.txt        Python dependencies
-├── Dockerfile              Packs the app (python:3.12-slim)
-├── Jenkinsfile             The pipeline as code (Declarative, Windows bat steps)
-└── k8s/
-    ├── deployment.yaml     Runs 2 copies (pods) of the app
-    └── service.yaml        NodePort service on port 30080
-API endpoints
-Endpoint	Response
-/	Hello message with the version
-/health	{"status": "ok"}
-/api/items	List of 4 tools
-Requirements
-Windows with PowerShell
-Git, Python 3.11 or newer, Java 17 or newer
-Docker Desktop
-Minikube and kubectl
-Jenkins (jenkins.war) with the Pipeline, Git and Credentials Binding plugins
-A GitHub account and a Docker Hub account (with an access token)
-Quick start
-Run the app and tests locally
-powershell
-python -m venv venv
-venv\Scripts\python -m pip install -r requirements.txt
-venv\Scripts\python -m pytest -v
-venv\Scripts\python app.py
+| Stage | What it does |
+|---|---|
+| Checkout | Gets the code from GitHub |
+| Install and Test | Installs packages and runs pytest |
+| Build Docker Image | Builds `syedahmadabbbas/flask-cicd-demo:<build number>` |
+| Push Image | Pushes the image to Docker Hub |
+| Deploy to Kubernetes | Applies `k8s/` and waits for the rollout |
+| Notify | Prints SUCCESS or FAILURE with the build number |
 
-Open http://localhost:5000
+If a stage fails, the next stages are skipped, so broken code is never deployed.
 
-Run with Docker
-powershell
-docker build -t syedahmadabbbas/flask-cicd-demo:manual .
-docker run -d -p 5001:5000 --name test-app syedahmadabbbas/flask-cicd-demo:manual
+## 4. What you need
 
-Open http://localhost:5001, then remove the container with docker rm -f test-app.
+- Windows, Git, Python, Java 17+
+- Docker Desktop, Minikube, kubectl
+- Jenkins with the Pipeline, Git and Credentials Binding plugins
+- GitHub and Docker Hub accounts (with a Docker Hub access token)
 
-Jenkins setup
+## 5. Setup
 
-1. Start Minikube and Docker Desktop
+**Start the tools**
 
-powershell
+```powershell
 minikube start
-kubectl get nodes
-
-2. Start Jenkins and open http://localhost:8080
-
-powershell
 cd C:\jenkins
 java -jar jenkins.war --httpPort=8080
+```
 
-3. Add the Docker Hub credential Manage Jenkins > Credentials > Global > Add Credentials
+**In Jenkins (http://localhost:8080)**
 
-Field	Value
-Kind	Username with password
-Username	Your Docker Hub username
-Password	Your Docker Hub access token
-ID	dockerhub
+1. Add a credential: Username with password, your Docker Hub username and token, ID `dockerhub`.
+2. Create a Pipeline job named `flask-cicd`.
+3. Set Definition to *Pipeline script from SCM*, SCM to *Git*, add this repository's URL, branch `*/main`, script path `Jenkinsfile`.
+4. Click **Build Now**. After that, Jenkins checks GitHub every minute and builds new commits by itself.
 
-4. Create the job New Item > flask-cicd > Pipeline
+## 6. Open the app
 
-Field	Value
-Definition	Pipeline script from SCM
-SCM	Git, with this repository's URL
-Branch	*/main
-Script Path	Jenkinsfile
-
-5. Click Build Now. The Jenkinsfile also polls GitHub every minute (pollSCM), so later pushes start builds automatically.
-
-See the deployed app
-
-With Minikube the app is reached through a port-forward:
-
-powershell
+```powershell
 kubectl get pods
 kubectl port-forward svc/flask-service 30080:80
+```
 
-Open http://localhost:30080
+Open http://localhost:30080. After each deployment, stop the port-forward (`Ctrl+C`), run it again and refresh.
 
-After each new deployment, stop the port-forward with Ctrl+C, run it again and refresh the page.
+## 7. Demo
 
-Demo
+**Normal change:** edit the message in `app.py`, then push.
 
-1. Normal change
-
-powershell
+```powershell
 git status
 git add .
 git commit -m "new version"
 git push
+```
 
-Watch Jenkins start a build by itself and turn each stage green. Refresh the app to see the new message.
+Jenkins starts a build, every stage turns green, and the app shows the new message.
 
-2. Failing test
+**Failing test:** change `== 4` to `== 5` in `test_app.py` and push. The pipeline stops at *Install and Test* and nothing is deployed. Change it back and push to fix it.
 
-Change == 4 to == 5 in test_app.py and push. The pipeline stops at Install and Test and nothing is deployed. Change it back and push to fix it.
+## 8. Troubleshooting
 
-Security notes
-Never commit tokens or passwords. Keep them outside this folder and store the Docker Hub token only in Jenkins Credentials.
-Run git status before every commit. GitHub push protection blocks pushes that contain tokens.
-Jenkins runs on a laptop as the current user, which is fine for a lab but not for production.
-Troubleshooting
-Problem	Fix
-Push stage: unauthorized	Check that the credential ID is dockerhub and the token is valid
-Deploy stage: connection refused	Run minikube start and check kubectl get nodes
-Build Docker Image fails	Open Docker Desktop and wait for Engine running
-App shows the old version	Restart the port-forward and press Ctrl+F5
-No build after a push	Wait one minute for polling, or click Build Now
+| Problem | Fix |
+|---|---|
+| Push stage: unauthorized | Check the credential ID is `dockerhub` and the token is valid |
+| Deploy stage: connection refused | Run `minikube start` |
+| Build Docker Image fails | Start Docker Desktop and wait for *Engine running* |
+| App shows the old version | Restart the port-forward, then `Ctrl+F5` |
+| No build after a push | Wait one minute, or click **Build Now** |
+
+## 9. Security
+
+- Never commit tokens or passwords. Keep the Docker Hub token only in Jenkins Credentials.
+- Run `git status` before every commit.
